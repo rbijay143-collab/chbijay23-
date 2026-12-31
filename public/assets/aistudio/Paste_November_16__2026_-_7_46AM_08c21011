@@ -1,0 +1,1095 @@
+<title>Fiber Customer Map</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: control strip on top, summary numbers, wide map beside area breakdown + customer detail, customer table below. */
+:root {
+  --bg: #f3f6f6;
+  --surface: #ffffff;
+  --surface2: #eef3f3;
+  --fg: #132120;
+  --muted: #5a6d6b;
+  --line: #d8e2e1;
+  --fiber: #0b7a8a;
+  --ftth: #d46a12;
+  --other: #6b6f8f;
+  --ok: #1b8a4c;
+  --bad: #c2362e;
+  --accent: #0b7a8a;
+  --accent-ink: #ffffff;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-head: "Space Grotesk", "Inter", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d1514; --surface: #142120; --surface2: #101b1a; --fg: #e5eeed; --muted: #93a9a6; --line: #263836;
+    --fiber: #3ec4d6; --ftth: #f2a352; --other: #9ea3c9; --ok: #4cc882; --bad: #ef7770; --accent: #3ec4d6; --accent-ink: #062022;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d1514; --surface: #142120; --surface2: #101b1a; --fg: #e5eeed; --muted: #93a9a6; --line: #263836;
+  --fiber: #3ec4d6; --ftth: #f2a352; --other: #9ea3c9; --ok: #4cc882; --bad: #ef7770; --accent: #3ec4d6; --accent-ink: #062022;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 14px; line-height: 1.45;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 20px 40px;
+}
+.wrap { max-width: 1280px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+h1 { font-family: var(--font-head); font-size: 24px; margin: 0; letter-spacing: -0.01em; text-wrap: balance; }
+h2 { font-family: var(--font-head); font-size: 14px; margin: 0 0 10px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+button, select, input { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.top { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: center; justify-content: space-between; }
+.top .sub { color: var(--muted); margin-top: 2px; min-width: 0; }
+.badge { display: inline-block; font-size: 11px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; padding: 2px 8px; border-radius: 4px; background: var(--surface2); border: 1px solid var(--line); color: var(--muted); vertical-align: middle; margin-left: 8px; }
+.btn { display: inline-flex; align-items: center; gap: 8px; background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 6px; padding: 9px 14px; font-weight: 600; cursor: pointer; }
+.btn.ghost { background: var(--surface); color: var(--fg); border: 1px solid var(--line); font-weight: 500; padding: 8px 12px; }
+.btn.small { padding: 5px 10px; font-size: 13px; }
+.btn:hover { filter: brightness(1.06); }
+
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px; min-width: 0; }
+
+.filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+.field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.field label { font-size: 12px; color: var(--muted); }
+.field input, .field select { background: var(--surface2); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; min-width: 150px; max-width: 100%; }
+.field.grow { flex: 1 1 220px; }
+.field.grow input { width: 100%; }
+
+details.mapping summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+details.mapping .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; margin-top: 10px; }
+.note { color: var(--muted); font-size: 13px; }
+
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.kpi { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; min-width: 0; }
+.kpi .v { font-family: var(--font-head); font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.kpi .l { color: var(--muted); font-size: 12.5px; margin-top: 4px; display: flex; align-items: center; gap: 6px; }
+
+.main { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 900px) { .main { grid-template-columns: minmax(0, 1fr); } }
+.side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+
+.mapbox { position: relative; height: 480px; border-radius: 6px; overflow: hidden; border: 1px solid var(--line); background: var(--surface2); touch-action: none; }
+@media (max-width: 600px) { .mapbox { height: 360px; } }
+#map { width: 100%; height: 100%; display: block; cursor: grab; }
+#map.drag { cursor: grabbing; }
+.zoom { position: absolute; right: 8px; top: 8px; display: flex; flex-direction: column; gap: 4px; }
+.zoom button { width: 32px; height: 32px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; font-weight: 600; }
+.tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 6px 9px; font-size: 12.5px; box-shadow: 0 4px 14px rgba(0,0,0,.15); max-width: 220px; z-index: 2; }
+.tip b { display: block; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; color: var(--muted); font-size: 12.5px; align-items: center; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { width: 11px; height: 11px; display: inline-block; flex: none; }
+.sw.circle { border-radius: 50%; } .sw.square { transform: rotate(45deg) scale(.85); }
+.sw.tri { width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent; border-bottom: 11px solid currentColor; }
+.sw.hollow { background: transparent !important; border: 2px solid currentColor; }
+
+.areas { display: flex; flex-direction: column; gap: 6px; max-height: 440px; overflow-y: auto; }
+.area { display: grid; grid-template-columns: minmax(70px, 110px) 1fr 34px; gap: 8px; align-items: center; background: none; border: 0; padding: 2px 0; text-align: left; cursor: pointer; width: 100%; }
+.area .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.area .bar { height: 8px; background: var(--surface2); border-radius: 4px; overflow: hidden; }
+.area .bar i { display: block; height: 100%; background: var(--accent); border-radius: 4px; }
+.area .c { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+.area.on .n { font-weight: 600; }
+
+dl.detail { margin: 0; display: grid; grid-template-columns: minmax(90px, 36%) 1fr; gap: 6px 10px; }
+dl.detail dt { color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
+dl.detail dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.empty { color: var(--muted); padding: 8px 0; }
+
+.tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 6px; }
+table { border-collapse: collapse; width: 100%; min-width: 760px; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th { font-size: 12px; color: var(--muted); font-weight: 500; background: var(--surface2); cursor: pointer; user-select: none; position: sticky; top: 0; }
+th.sorted::after { content: " \25B2"; font-size: 9px; } th.sorted.desc::after { content: " \25BC"; }
+tbody tr { cursor: pointer; }
+tbody tr:hover { background: var(--surface2); }
+tbody tr.sel { background: var(--surface2); box-shadow: inset 3px 0 0 var(--accent); }
+td.num { font-variant-numeric: tabular-nums; }
+.pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.muted { color: var(--muted); }
+.drop { outline: 2px dashed var(--accent); outline-offset: -6px; }
+.formgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.formgrid .field input, .formgrid .field select { width: 100%; min-width: 0; }
+.formgrid .wide { grid-column: 1 / -1; }
+.row { display: flex; gap: 8px; align-items: stretch; }
+.row input { flex: 1; min-width: 0; }
+.row .btn { white-space: nowrap; }
+.formactions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 14px; }
+.btn[disabled] { opacity: .6; cursor: default; }
+.btn.on { outline: 2px solid var(--fg); outline-offset: 1px; }
+#map.pick { cursor: crosshair; }
+.rowbtns { display: flex; gap: 6px; }
+.bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; }
+#importText { flex: 1 1 280px; min-width: 0; }
+.row2 { display: flex; gap: 8px; flex-wrap: wrap; }
+.hint { color: var(--muted); font-size: 12.5px; margin-top: 4px; }
+</style>
+
+<div class="wrap" id="root">
+  <div class="top">
+    <div>
+      <h1>Fiber Customer Map<span class="badge" id="badge" hidden>Example data</span></h1>
+      <div class="sub" id="sub">No customers yet. Press "Add customer" to add one, or load an Excel file.</div>
+      <div class="note" id="saveState">Checking if saving is available...</div>
+      <div class="note" id="dbNote"></div>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+      <div class="field" id="sheetField" hidden>
+        <label for="sheetSel">Sheet</label>
+        <select id="sheetSel"></select>
+      </div>
+      <button class="btn ghost" id="addBtn" type="button">Add customer</button>
+      <label class="btn" for="file">Load Excel file</label>
+      <input type="file" id="file" accept=".xlsx,.xls,.xlsm,.csv" hidden>
+    </div>
+  </div>
+
+  <div class="panel" id="importBar" hidden>
+    <div class="bar">
+      <div id="importText"></div>
+      <div class="row2"><button class="btn" id="importBtn" type="button">Save to page</button><button class="btn ghost" id="importCancel" type="button">Discard preview</button></div>
+    </div>
+  </div>
+
+  <div class="panel" id="addPanel" hidden>
+    <h2 id="formTitle">Add customer</h2>
+    <form id="addForm" novalidate>
+      <div class="formgrid">
+        <div class="field"><label for="aCid">Customer ID</label><input id="aCid" autocomplete="off"></div>
+        <div class="field"><label for="aName">Customer name *</label><input id="aName" autocomplete="off"></div>
+        <div class="field"><label for="aPhone">Phone</label><input id="aPhone" inputmode="tel" autocomplete="off"></div>
+        <div class="field"><label for="aBranch">Branch</label><input id="aBranch" list="branchList" autocomplete="off"><datalist id="branchList"></datalist></div>
+        <div class="field"><label for="aCat">Category</label><input id="aCat" list="catList" autocomplete="off" placeholder="e.g. Home, Business"><datalist id="catList"></datalist></div>
+        <div class="field"><label for="aAddress">Address / ward</label><input id="aAddress" autocomplete="off"></div>
+        <div class="field"><label for="aArea">Area (optional)</label><input id="aArea" autocomplete="off"></div>
+        <div class="field"><label for="aOlt">OLT</label><input id="aOlt" list="oltList" autocomplete="off"><datalist id="oltList"></datalist></div>
+        <div class="field"><label for="aSw">Switch</label><input id="aSw" list="swList" autocomplete="off"><datalist id="swList"></datalist></div>
+        <div class="field"><label for="aType">Service type</label><select id="aType"><option>FTTH</option><option>Fiber</option></select></div>
+        <div class="field"><label for="aStatus">Status</label><select id="aStatus"><option>Active</option><option>Inactive</option></select></div>
+        <div class="field"><label for="aPlan">Plan / speed</label><input id="aPlan" placeholder="e.g. 100 Mbps" autocomplete="off"></div>
+        <div class="field wide">
+          <label for="aGps">GPS location</label>
+          <div class="row"><input id="aGps" placeholder="27.7172, 85.3240" autocomplete="off" inputmode="decimal"><button class="btn ghost" id="pickBtn" type="button">Pick on map</button></div>
+          <div class="hint">Type latitude and longitude, or press "Pick on map" and click the customer's place on the map. Leave it empty if you do not have it yet.</div>
+        </div>
+      </div>
+      <div class="formactions">
+        <button class="btn" id="aSave" type="submit">Save customer</button>
+        <button class="btn ghost" id="aClose" type="button">Close</button>
+        <span class="note" id="addMsg" role="status"></span>
+      </div>
+    </form>
+  </div>
+
+  <div class="panel">
+    <div class="filters">
+      <div class="field grow"><label for="q">Search name, phone, address, branch</label><input id="q" type="search" placeholder="e.g. Ram, 9841, Butwal"></div>
+      <div class="field"><label for="fBranch">Branch</label><select id="fBranch"></select></div>
+      <div class="field"><label for="fStatus">Status</label><select id="fStatus"></select></div>
+      <div class="field"><label for="fType">Service type</label><select id="fType"></select></div>
+      <div class="field" id="fAreaField"><label for="fArea">Area</label><select id="fArea"></select></div>
+      <div class="field" id="fOltField"><label for="fOlt">OLT</label><select id="fOlt"></select></div>
+      <div class="field" id="fSwField"><label for="fSw">Switch</label><select id="fSw"></select></div>
+      <div class="field" id="fCatField"><label for="fCat">Category</label><select id="fCat"></select></div>
+      <button class="btn ghost" id="reset" type="button">Reset</button>
+    </div>
+    <details class="mapping" style="margin-top:12px;">
+      <summary>Column mapping (check this if a column was picked wrongly)</summary>
+      <div class="grid" id="mapGrid"></div>
+      <p class="note" style="margin:10px 0 0;">GPS can be one column ("27.7172, 85.3240") or two columns (latitude and longitude). Service type can also come from the sheet name if you keep Fiber and FTTH on separate sheets.</p>
+    </details>
+  </div>
+
+  <div class="kpis" id="kpis"></div>
+
+  <div class="main">
+    <div class="panel">
+      <h2>Customer locations</h2>
+      <div class="mapbox" id="mapbox">
+        <canvas id="map"></canvas>
+        <div class="zoom"><button id="zin" type="button" aria-label="Zoom in">+</button><button id="zout" type="button" aria-label="Zoom out">&minus;</button><button id="zfit" type="button" aria-label="Fit all" title="Fit all">&#x2316;</button></div>
+        <div class="tip" id="tip" hidden></div>
+      </div>
+      <div class="legend" id="legend"></div>
+    </div>
+    <div class="side">
+      <div class="panel"><h2>Customers by branch</h2><div class="areas" id="areas"></div></div>
+      <div class="panel"><h2>Selected customer</h2><div id="detail" class="empty">Click a point on the map or a row in the table.</div></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="bar" style="margin-bottom:10px"><h2 id="tableTitle" style="margin:0">Customer list</h2><div class="row2"><button class="btn ghost small" id="saveXlsx" type="button">Save as Excel</button><button class="btn ghost small" id="saveCsv" type="button">Save as CSV</button></div></div>
+    <div class="tablewrap"><table>
+      <thead><tr id="thead"></tr></thead>
+      <tbody id="tbody"></tbody>
+    </table></div>
+    <p class="note" id="tableNote" style="margin:10px 0 0;"></p>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+(function () {
+  var $ = function (s) { return document.querySelector(s); };
+  var FIELDS = [['cid','Customer ID'],['name','Customer name'],['phone','Phone'],['address','Address'],['branch','Branch (customer touch branch)'],['area','Area / zone'],['cat','Category'],['olt','OLT'],['sw','Switch'],['type','Service type (Fiber / FTTH)'],['status','Status'],['plan','Plan / speed'],['gps','GPS (one column)'],['lat','Latitude'],['lng','Longitude']];
+  var RULES = {
+    lat: [/latitude|^lat$|\blat\b/i],
+    lng: [/longitude|^lng$|^lon$|^long$|\blng\b|\blon\b/i],
+    gps: [/gps|coord|geo|location|map/i],
+    cat: [/categor|segment|customer.?type|customer.?class|\bcat\b/i],
+    olt: [/\bolt\b|olt.?(name|id|ip)/i],
+    sw: [/switch|\bsw\b|sw.?name/i],
+    cid: [/customer.?(id|no|code|number)|cust.?id|subscriber.?id|account|acc.?no|user.?id|^id$|\bid\b/i],
+    phone: [/phone|mobile|contact|mob\b|tel/i],
+    name: [/name|नाम/i, /customer|subscriber|client/i],
+    status: [/status|state|active/i],
+    type: [/type|service|technology|media|ftth|fiber|fibre/i],
+    plan: [/plan|package|speed|bandwidth|mbps|pkg/i],
+    branch: [/branch|touch|office|region/i],
+    area: [/area|zone|district|municipal|city|town|ward|pop\b|node/i],
+    address: [/address|tole|street|location|ठेगाना/i]
+  };
+  var ORDER = ['lat','lng','gps','cid','olt','sw','cat','phone','name','status','type','plan','branch','area','address'];
+
+  var S = { wb: null, sheet: '__all', headers: [], records: [], map: {}, rows: [], view: [], sel: -1, sample: true,
+            f: { q: '', status: '', type: '', area: '', branch: '', olt: '', sw: '', cat: '' }, sort: { key: 'name', desc: false }, limit: 200, manual: [], picking: false, pin: null, pendingSel: null, editing: null, chunks: {}, preview: false, importing: false, local: [] };
+  var V = { lat: 27.7, lng: 85.33, k: 1000, cos: 0.885, fitK: 1000 };
+
+  /* ---------- parsing ---------- */
+  function txt(v) { if (v instanceof Date) return v.toISOString().slice(0, 10); return v == null ? '' : String(v).trim(); }
+  function pair(a, b) {
+    a = parseFloat(a); b = parseFloat(b);
+    if (!isFinite(a) || !isFinite(b)) return null;
+    if (Math.abs(a) > 90 || (a > 60 && b < 40)) { var t = a; a = b; b = t; }
+    if (Math.abs(a) > 90 || Math.abs(b) > 180 || (a === 0 && b === 0)) return null;
+    return [a, b];
+  }
+  function parseGPS(v) {
+    var m = txt(v).match(/(-?\d{1,3}(?:\.\d+)?)\s*[,;\s\/]\s*(-?\d{1,3}(?:\.\d+)?)/);
+    return m ? pair(m[1], m[2]) : null;
+  }
+  function normType(v) {
+    var s = txt(v), l = s.toLowerCase();
+    if (!s) return 'Unspecified';
+    if (/ftt/.test(l)) return 'FTTH';
+    if (/fib(er|re)/.test(l)) return 'Fiber';
+    return s;
+  }
+  function normStatus(v) {
+    var s = txt(v), l = s.toLowerCase();
+    if (!s) return 'Unknown';
+    if (/inactive|disconnect|suspend|expire|terminat|close|\boff\b|dead|^no$|^n$|^0$|false|churn/.test(l)) return 'Inactive';
+    if (/active|live|connect|^y(es)?$|^1$|true|^on$/.test(l)) return 'Active';
+    return s;
+  }
+  function detect(headers) {
+    var used = {}, map = {};
+    ORDER.forEach(function (k) {
+      map[k] = '';
+      RULES[k].some(function (re) {
+        var h = headers.filter(function (x) { return !used[x] && re.test(x); })[0];
+        if (h) { map[k] = h; used[h] = 1; return true; }
+        return false;
+      });
+    });
+    if (map.lat && map.lng) { map.gps = ''; }
+    return map;
+  }
+  function val(rec, key) {
+    if (key === 'type' && S.map.type === '__sheet') return rec.__sheet || '';
+    var col = S.map[key];
+    return col ? rec[col] : '';
+  }
+  function build() {
+    S.rows = S.records.map(function (rec, i) {
+      var g = null;
+      if (S.map.lat && S.map.lng) g = pair(val(rec, 'lat'), val(rec, 'lng'));
+      if (!g && S.map.gps) g = parseGPS(val(rec, 'gps'));
+      return {
+        id: i, raw: rec,
+        cid: txt(val(rec, 'cid')), olt: txt(val(rec, 'olt')), sw: txt(val(rec, 'sw')), cat: txt(val(rec, 'cat')), name: txt(val(rec, 'name')) || '(no name)', phone: txt(val(rec, 'phone')), address: txt(val(rec, 'address')),
+        branch: txt(val(rec, 'branch')) || 'Unspecified', area: txt(val(rec, 'area')) || 'Unspecified', type: normType(val(rec, 'type')), status: normStatus(val(rec, 'status')),
+        plan: txt(val(rec, 'plan')), lat: g ? g[0] : null, lng: g ? g[1] : null
+      };
+    });
+    function addStored(m, store, key, tag) {
+      var has = m.lat != null && m.lng != null;
+      var raw = { 'Customer ID': m.cid, 'OLT': m.olt, 'Switch': m.sw, 'Category': m.cat, 'Customer Name': m.name, 'Phone': m.phone, 'Address': m.address, 'Branch': m.branch, 'Area': m.area, 'Connection Type': m.type, 'Status': m.status, 'Plan': m.plan, 'GPS Location': has ? m.lat.toFixed(6) + ', ' + m.lng.toFixed(6) : '' };
+      if (tag) raw['Added manually'] = tag;
+      var ex = m.extra || {};
+      Object.keys(ex).forEach(function (k) { if (!(k in raw)) raw[k] = ex[k]; });
+      S.rows.push({
+        id: S.rows.length, store: store, key: key, manual: store.kind !== 'chunk', docId: store.id, raw: raw,
+        cid: m.cid || '', olt: m.olt || '', sw: m.sw || '', cat: m.cat || '', name: m.name || '(no name)', phone: m.phone || '', address: m.address || '', area: m.area || 'Unspecified', branch: m.branch || 'Unspecified',
+        type: m.type || 'Unspecified', status: m.status || 'Unknown', plan: m.plan || '', lat: has ? m.lat : null, lng: has ? m.lng : null
+      });
+    }
+    S.manual.concat(S.local).forEach(function (m) { addStored(m, { kind: String(m.docId).indexOf('local-') === 0 ? 'local' : 'doc', id: m.docId }, m.docId, (m.createdAt || '').slice(0, 10)); });
+    if (!S.preview) Object.keys(S.chunks).sort().forEach(function (cidk) { S.chunks[cidk].forEach(function (m, i) { addStored(m, { kind: 'chunk', id: cidk, idx: i }, cidk + ':' + i, ''); }); });
+    S.sel = -1;
+    fillSelects();
+    renderImportBar();
+    apply(true);
+  }
+
+  /* ---------- sample data ---------- */
+  function sampleRecords() {
+    var seed = 7; function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
+    // [branch, lat, lng, weight] approximate positions, for example data only
+    var br = [['BHAIRAHAWA',27.505,83.450,10],['BUTWAL',27.700,83.448,12],['PALPA',27.868,83.546,4],['FARSTIKAR',27.620,83.620,2],['MANIGRAM',27.630,83.520,3],['SANDIKHARKA',27.900,83.150,2],['KHAIRENI',27.925,84.190,3],['BARDAGHAT',27.550,83.930,4],['REGION6-NBU2',27.600,83.550,2],['KAWASOTI',27.650,84.120,4],['CHITWAN',27.680,84.430,9],['TANDI',27.600,84.350,3],['PARSA',27.300,84.800,3],['TAMGHAS',28.080,83.250,2],['REGION6-NBU3',27.500,83.600,2],['REGION6-NBU1',27.700,83.400,2],['MANAHARI',27.550,84.780,2],['CHANDRAUTA',27.600,82.950,2],['HETAUDA',27.430,85.030,7],['KAPILVASTU',27.550,83.050,4],['MURGIYA',27.570,83.200,2]];
+    var tot = br.reduce(function (s, x) { return s + x[3]; }, 0);
+    var first = ['Ram','Sita','Hari','Gita','Bikash','Sunita','Anil','Mina','Prakash','Sarita','Dipak','Kabita','Rajesh','Anju','Suresh','Nirmala','Sanjay','Puja'];
+    var last = ['Sharma','Shrestha','Thapa','Gurung','Adhikari','Maharjan','Karki','Tamang','Rai','Basnet','Khadka','Poudel'];
+    var plans = ['20 Mbps','50 Mbps','100 Mbps','200 Mbps'];
+    var out = [];
+    for (var i = 0; i < 140; i++) {
+      var t = rnd() * tot, c = br[0];
+      for (var j = 0; j < br.length; j++) { t -= br[j][3]; if (t <= 0) { c = br[j]; break; } }
+      var lat = c[1] + (rnd() - 0.5) * 0.05, lng = c[2] + (rnd() - 0.5) * 0.055;
+      var ftth = rnd() < 0.55;
+      out.push({
+        'Customer Name': first[Math.floor(rnd() * first.length)] + ' ' + last[Math.floor(rnd() * last.length)],
+        'Phone': '98' + String(Math.floor(10000000 + rnd() * 89999999)),
+        'Address': 'Ward-' + (1 + Math.floor(rnd() * 12)),
+        'Customer Touch Branch': c[0],
+        'OLT': c[0] + '-OLT' + (1 + Math.floor(rnd() * 2)),
+        'Switch': 'SW-' + c[0].slice(0, 3) + '-' + (1 + Math.floor(rnd() * 4)),
+        'Connection Type': ftth ? 'FTTH' : 'Fiber',
+        'Status': rnd() < 0.8 ? 'Active' : 'Inactive',
+        'Plan': plans[Math.floor(rnd() * plans.length)],
+        'GPS Location': rnd() < 0.05 ? '' : lat.toFixed(6) + ', ' + lng.toFixed(6),
+        'ONU Serial': ftth ? 'ZTEG' + Math.floor(10000000 + rnd() * 89999999) : '',
+        'Splitter / Box': ftth ? 'SP-' + (1 + Math.floor(rnd() * 40)) + '/' + (1 + Math.floor(rnd() * 8)) : 'JB-' + (1 + Math.floor(rnd() * 30)),
+        'Installed': '2025-' + String(1 + Math.floor(rnd() * 12)).padStart(2, '0') + '-' + String(1 + Math.floor(rnd() * 28)).padStart(2, '0')
+      });
+    }
+    return out;
+  }
+
+  /* ---------- loading files ---------- */
+  function setRecords(recs, label) {
+    S.records = recs;
+    var seen = {}; S.headers = [];
+    recs.forEach(function (r) { Object.keys(r).forEach(function (h) { if (h !== '__sheet' && !seen[h]) { seen[h] = 1; S.headers.push(h); } }); });
+    S.map = detect(S.headers);
+    if (!S.map.type && recs.some(function (r) { return r.__sheet; }) && S.wb && S.wb.SheetNames.length > 1) S.map.type = '__sheet';
+    drawMapping();
+    $('#sub').textContent = label;
+    build();
+  }
+  function sheetRecords(name) {
+    var ws = S.wb.Sheets[name];
+    return XLSX.utils.sheet_to_json(ws, { defval: '', raw: true }).map(function (r) { r.__sheet = name; return r; });
+  }
+  function loadSheet(sel) {
+    S.sheet = sel;
+    var recs = [];
+    if (sel === '__all') S.wb.SheetNames.forEach(function (n) { recs = recs.concat(sheetRecords(n)); });
+    else recs = sheetRecords(sel);
+    setRecords(recs, recs.length + ' rows loaded' + (sel === '__all' ? ' from all sheets' : ' from sheet "' + sel + '"'));
+  }
+  function readFile(file) {
+    if (!file) return;
+    if (!window.XLSX) { $('#sub').textContent = 'The Excel reader did not load. Check the connection and reload the page.'; return; }
+    var fr = new FileReader();
+    fr.onload = function (e) {
+      try {
+        S.wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array', cellDates: true });
+      } catch (err) { $('#sub').textContent = 'This file could not be read. Save it as .xlsx or .csv and try again.'; return; }
+      S.sample = false; S.preview = true; $('#badge').hidden = true;
+      var sel = $('#sheetSel'); sel.innerHTML = '';
+      var names = S.wb.SheetNames;
+      if (names.length > 1) sel.appendChild(new Option('All sheets', '__all'));
+      names.forEach(function (n) { sel.appendChild(new Option(n, n)); });
+      $('#sheetField').hidden = names.length < 2;
+      S.f = { q: '', status: '', type: '', area: '', branch: '', olt: '', sw: '', cat: '' }; $('#q').value = '';
+      loadSheet(names.length > 1 ? '__all' : names[0]);
+    };
+    fr.readAsArrayBuffer(file);
+  }
+
+  /* ---------- UI: mapping & filters ---------- */
+  function drawMapping() {
+    var g = $('#mapGrid'); g.innerHTML = '';
+    FIELDS.forEach(function (f) {
+      var d = document.createElement('div'); d.className = 'field';
+      var id = 'm-' + f[0];
+      d.innerHTML = '<label for="' + id + '">' + f[1] + '</label>';
+      var s = document.createElement('select'); s.id = id;
+      s.appendChild(new Option('(none)', ''));
+      if (f[0] === 'type') s.appendChild(new Option('(use sheet name)', '__sheet'));
+      S.headers.forEach(function (h) { s.appendChild(new Option(h, h)); });
+      s.value = S.map[f[0]] || '';
+      s.addEventListener('change', function () { S.map[f[0]] = s.value; build(); });
+      d.appendChild(s); g.appendChild(d);
+    });
+  }
+  function opts(sel, values, allLabel, cur) {
+    sel.innerHTML = ''; sel.appendChild(new Option(allLabel, ''));
+    values.forEach(function (v) { sel.appendChild(new Option(v, v)); });
+    sel.value = values.indexOf(cur) >= 0 ? cur : '';
+  }
+  function uniq(key) {
+    var c = {}; S.rows.forEach(function (r) { c[r[key]] = (c[r[key]] || 0) + 1; });
+    return Object.keys(c).sort(function (a, b) { return c[b] - c[a]; });
+  }
+  function fillSelects() {
+    opts($('#fStatus'), uniq('status'), 'All statuses', S.f.status);
+    opts($('#fType'), uniq('type'), 'All types', S.f.type);
+    opts($('#fArea'), uniq('area').sort(), 'All areas', S.f.area);
+    opts($('#fBranch'), uniq('branch').sort(), 'All branches', S.f.branch);
+    fillBranchList();
+    opts($('#fOlt'), uniqNE('olt').sort(), 'All OLTs', S.f.olt); $('#fOltField').hidden = !uniqNE('olt').length;
+    opts($('#fSw'), uniqNE('sw').sort(), 'All switches', S.f.sw); $('#fSwField').hidden = !uniqNE('sw').length;
+    opts($('#fCat'), uniqNE('cat').sort(), 'All categories', S.f.cat); $('#fCatField').hidden = !uniqNE('cat').length;
+    $('#fAreaField').hidden = !S.map.area;
+    S.f.status = $('#fStatus').value; S.f.type = $('#fType').value; S.f.area = $('#fArea').value; S.f.branch = $('#fBranch').value; S.f.olt = $('#fOlt').value; S.f.sw = $('#fSw').value; S.f.cat = $('#fCat').value;
+  }
+
+  /* ---------- filtering & summary ---------- */
+  function apply(refit) {
+    var q = S.f.q.toLowerCase();
+    S.view = S.rows.filter(function (r) {
+      if (S.f.status && r.status !== S.f.status) return false;
+      if (S.f.type && r.type !== S.f.type) return false;
+      if (S.f.area && r.area !== S.f.area) return false;
+      if (S.f.branch && r.branch !== S.f.branch) return false;
+      if (S.f.olt && r.olt !== S.f.olt) return false;
+      if (S.f.sw && r.sw !== S.f.sw) return false;
+      if (S.f.cat && r.cat !== S.f.cat) return false;
+      if (q && (r.name + ' ' + r.phone + ' ' + r.address + ' ' + r.area + ' ' + r.branch + ' ' + r.cid + ' ' + r.olt + ' ' + r.sw + ' ' + r.cat).toLowerCase().indexOf(q) < 0) return false;
+      return true;
+    });
+    var k = S.sort.key, dir = S.sort.desc ? -1 : 1;
+    S.view.sort(function (a, b) {
+      var x = a[k], y = b[k];
+      if (x == null) return 1; if (y == null) return -1;
+      return (typeof x === 'number' ? x - y : String(x).localeCompare(String(y), undefined, { numeric: true })) * dir;
+    });
+    renderKpis(); renderAreas(); renderTable();
+    if (refit) fit(); else draw();
+    renderDetail();
+  }
+  function renderKpis() {
+    var v = S.view, act = v.filter(function (r) { return r.status === 'Active'; });
+    var ft = act.filter(function (r) { return r.type === 'FTTH'; }).length;
+    var fb = act.filter(function (r) { return r.type === 'Fiber'; }).length;
+    var nog = v.filter(function (r) { return r.lat == null; }).length;
+    var items = [
+      [v.length, 'Customers' + (v.length !== S.rows.length ? ' (of ' + S.rows.length + ')' : ''), ''],
+      [act.length, 'Active', '<span class="dot" style="background:var(--ok)"></span>'],
+      [fb, 'Active Fiber', '<span class="sw circle" style="background:var(--fiber)"></span>'],
+      [ft, 'Active FTTH', '<span class="sw square" style="background:var(--ftth)"></span>'],
+      [nog, 'Without GPS', '']
+    ];
+    $('#kpis').innerHTML = items.map(function (i) { return '<div class="kpi"><div class="v">' + i[0].toLocaleString() + '</div><div class="l">' + i[2] + esc(i[1]) + '</div></div>'; }).join('');
+  }
+  function renderAreas() {
+    var c = {}; S.view.forEach(function (r) { c[r.branch] = (c[r.branch] || 0) + 1; });
+    var keys = Object.keys(c).sort(function (a, b) { return c[b] - c[a]; });
+    var max = keys.length ? c[keys[0]] : 1;
+    $('#areas').innerHTML = keys.length ? keys.map(function (a) {
+      return '<button class="area' + (S.f.branch === a ? ' on' : '') + '" data-area="' + esc(a) + '" type="button"><span class="n" title="' + esc(a) + '">' + esc(a) + '</span><span class="bar"><i style="width:' + (c[a] / max * 100) + '%"></i></span><span class="c">' + c[a] + '</span></button>';
+    }).join('') : '<div class="empty">No customers match these filters.</div>';
+  }
+  var showArea = false, showOlt = false, showSw = false, showCat = false;
+  function getCols() {
+    showArea = !!S.map.area || S.rows.some(function (r) { return r.area !== 'Unspecified'; });
+    showOlt = S.rows.some(function (r) { return r.olt; });
+    showSw = S.rows.some(function (r) { return r.sw; });
+    showCat = S.rows.some(function (r) { return r.cat; });
+    var c = [['cid','ID'],['name','Name'],['phone','Phone'],['branch','Branch']];
+    if (showArea) c.push(['area','Area']);
+    if (showCat) c.push(['cat','Category']);
+    if (showOlt) c.push(['olt','OLT']);
+    if (showSw) c.push(['sw','Switch']);
+    return c.concat([['type','Type'],['status','Status'],['plan','Plan'],['lat','GPS']]);
+  }
+  function renderTable() {
+    $('#thead').innerHTML = getCols().map(function (c) {
+      return '<th data-k="' + c[0] + '" class="' + (S.sort.key === c[0] ? 'sorted' + (S.sort.desc ? ' desc' : '') : '') + '">' + c[1] + '</th>';
+    }).join('') + '<th></th>';
+    var rows = S.view.slice(0, S.limit);
+    if (!rows.length) {
+      $('#tbody').innerHTML = '<tr><td colspan="12" class="muted" style="cursor:default">' + (S.rows.length ? 'No customers match these filters.' : 'No customers yet. Press "Add customer" to add the first one.') + '</td></tr>';
+    } else $('#tbody').innerHTML = rows.map(function (r) {
+      return '<tr data-id="' + r.id + '" class="' + (r.id === S.sel ? 'sel' : '') + '"><td class="num">' + esc(r.cid) + '</td><td>' + esc(r.name) + (r.manual ? ' <span class="badge">Manual</span>' : '') + '</td><td class="num">' + esc(r.phone) + '</td><td>' + esc(r.branch) + '</td>' + (showArea ? '<td>' + esc(r.area) + '</td>' : '') + (showCat ? '<td>' + esc(r.cat) + '</td>' : '') + (showOlt ? '<td>' + esc(r.olt) + '</td>' : '') + (showSw ? '<td>' + esc(r.sw) + '</td>' : '') + '<td>' + typePill(r) + '</td><td>' + statusPill(r) + '</td><td>' + esc(r.plan) + '</td><td class="num">' + (r.lat != null ? r.lat.toFixed(5) + ', ' + r.lng.toFixed(5) : '<span class="muted">none</span>') + '</td><td><div class="rowbtns"><button class="btn ghost small edit" type="button">Edit</button><button class="btn ghost small del" type="button">Delete</button></div></td></tr>';
+    }).join('');
+    $('#tableTitle').textContent = 'Customer list (' + S.view.length.toLocaleString() + ')';
+    $('#tableNote').innerHTML = S.view.length > S.limit ? 'Showing the first ' + S.limit + ' rows. Use the filters or search to narrow down. <button class="btn ghost small" id="more" type="button">Show 200 more</button>' : '';
+  }
+  function typeShape(t) { return t === 'Fiber' ? 'circle' : t === 'FTTH' ? 'square' : 'tri'; }
+  function typeColor(t) { return t === 'Fiber' ? 'var(--fiber)' : t === 'FTTH' ? 'var(--ftth)' : 'var(--other)'; }
+  function typePill(r) { return '<span class="pill" style="color:' + typeColor(r.type) + '"><span class="sw ' + typeShape(r.type) + '" style="' + (typeShape(r.type) === 'tri' ? '' : 'background:' + typeColor(r.type)) + '"></span><span style="color:var(--fg)">' + esc(r.type) + '</span></span>'; }
+  function statusPill(r) { var c = r.status === 'Active' ? 'var(--ok)' : r.status === 'Inactive' ? 'var(--bad)' : 'var(--muted)'; return '<span class="pill"><span class="dot" style="background:' + c + '"></span>' + esc(r.status) + '</span>'; }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+
+  function renderDetail() {
+    var r = S.rows[S.sel], el = $('#detail');
+    if (!r) { el.className = 'empty'; el.textContent = 'Click a point on the map or a row in the table.'; return; }
+    el.className = '';
+    var html = '<dl class="detail">';
+    var keys = Object.keys(r.raw).filter(function (k) { return k !== '__sheet'; });
+    keys.forEach(function (k) { var v = txt(r.raw[k]); if (v) html += '<dt>' + esc(k) + '</dt><dd>' + esc(v) + '</dd>'; });
+    html += '<dt>Service type</dt><dd>' + typePill(r) + '</dd><dt>Status</dt><dd>' + statusPill(r) + '</dd></dl><div class="actions">';
+    if (r.lat != null) {
+      var coords = r.lat.toFixed(6) + ', ' + r.lng.toFixed(6);
+      html += '<a class="btn ghost small" target="_blank" rel="noopener" href="https://www.google.com/maps?q=' + r.lat + ',' + r.lng + '">Open in Google Maps</a><button class="btn ghost small" id="copyGps" type="button" data-c="' + coords + '">Copy GPS</button>';
+    } else html += '<span class="note">This customer has no valid GPS location.</span>';
+    html += '<button class="btn ghost small" id="editBtn" type="button">Edit customer</button>';
+    html += '<button class="btn ghost small" id="delBtn" type="button">Delete customer</button>';
+    el.innerHTML = html + '</div>';
+  }
+  function select(id, center) {
+    S.sel = id; var r = S.rows[id];
+    if (center && r && r.lat != null) { V.lat = r.lat; V.lng = r.lng; V.k = Math.max(V.k, V.fitK * 2.5); }
+    renderTable(); renderDetail(); draw();
+  }
+
+  /* ---------- map ---------- */
+  var cv = $('#map'), ctx = cv.getContext('2d'), W = 0, H = 0, dpr = 1, hits = [];
+  function css() {
+    var s = getComputedStyle(document.documentElement);
+    var g = function (n) { return s.getPropertyValue(n).trim(); };
+    return { bg: g('--surface2'), line: g('--line'), muted: g('--muted'), fg: g('--fg'), surface: g('--surface'), fiber: g('--fiber'), ftth: g('--ftth'), other: g('--other'), accent: g('--accent') };
+  }
+  function resize() {
+    dpr = window.devicePixelRatio || 1; W = cv.clientWidth; H = cv.clientHeight;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    if (!resize.once) { resize.once = 1; fit(); } else draw();
+  }
+  function X(lng) { return (lng - V.lng) * V.cos * V.k + W / 2; }
+  function Y(lat) { return -(lat - V.lat) * V.k + H / 2; }
+  function fit() {
+    var pts = S.view.filter(function (r) { return r.lat != null; });
+    if (!W) return;
+    if (!pts.length) { draw(); return; }
+    var a = 90, b = -90, c = 180, d = -180;
+    pts.forEach(function (r) { a = Math.min(a, r.lat); b = Math.max(b, r.lat); c = Math.min(c, r.lng); d = Math.max(d, r.lng); });
+    V.lat = (a + b) / 2; V.lng = (c + d) / 2; V.cos = Math.cos(V.lat * Math.PI / 180);
+    var dy = Math.max(b - a, 0.002), dx = Math.max((d - c) * V.cos, 0.002), pad = 40;
+    V.k = Math.min((W - 2 * pad) / dx, (H - 2 * pad) / dy); V.fitK = V.k;
+    draw();
+  }
+  function shape(t, x, y, r, c, filled, ring) {
+    ctx.beginPath();
+    if (t === 'Fiber') ctx.arc(x, y, r, 0, 6.2832);
+    else if (t === 'FTTH') { ctx.moveTo(x, y - r * 1.25); ctx.lineTo(x + r * 1.25, y); ctx.lineTo(x, y + r * 1.25); ctx.lineTo(x - r * 1.25, y); ctx.closePath(); }
+    else { ctx.moveTo(x, y - r * 1.2); ctx.lineTo(x + r * 1.1, y + r * 0.9); ctx.lineTo(x - r * 1.1, y + r * 0.9); ctx.closePath(); }
+    if (filled) { ctx.fillStyle = c; ctx.globalAlpha = 0.9; ctx.fill(); ctx.globalAlpha = 1; }
+    ctx.lineWidth = filled ? 1 : 2; ctx.strokeStyle = filled ? ring : c; ctx.stroke();
+  }
+  function nice(min) { var s = [0.0005,0.001,0.002,0.005,0.01,0.02,0.05,0.1,0.2,0.5,1,2,5,10]; for (var i = 0; i < s.length; i++) if (s[i] >= min) return s[i]; return 10; }
+  function draw() {
+    if (!W) return;
+    var c = css(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = c.bg; ctx.fillRect(0, 0, W, H);
+    // graticule
+    var step = nice(80 / V.k), dec = step >= 1 ? 0 : Math.ceil(-Math.log10(step) - 1e-9);
+    ctx.lineWidth = 1; ctx.strokeStyle = c.line; ctx.fillStyle = c.muted; ctx.font = '11px Inter, system-ui, sans-serif';
+    var latTop = V.lat + (H / 2) / V.k, latBot = V.lat - (H / 2) / V.k;
+    for (var la = Math.floor(latBot / step) * step; la <= latTop; la += step) {
+      var y = Math.round(Y(la)) + 0.5; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+      ctx.textAlign = 'left'; ctx.fillText(la.toFixed(dec) + '°N', 6, y - 4);
+    }
+    var lngL = V.lng - (W / 2) / (V.k * V.cos), lngR = V.lng + (W / 2) / (V.k * V.cos);
+    for (var lo = Math.floor(lngL / step) * step; lo <= lngR; lo += step) {
+      var x = Math.round(X(lo)) + 0.5; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+      ctx.textAlign = 'left'; ctx.fillText(lo.toFixed(dec) + '°E', x + 4, H - 6);
+    }
+    // points
+    hits = [];
+    var ring = c.surface;
+    S.view.forEach(function (r) {
+      if (r.lat == null) return;
+      var px = X(r.lng), py = Y(r.lat);
+      if (px < -10 || py < -10 || px > W + 10 || py > H + 10) return;
+      var col = r.type === 'Fiber' ? c.fiber : r.type === 'FTTH' ? c.ftth : c.other;
+      var filled = r.status === 'Active';
+      shape(r.type, px, py, 5, col, filled, ring);
+      hits.push([px, py, r.id]);
+    });
+    var s = S.rows[S.sel];
+    if (s && s.lat != null) {
+      var sx = X(s.lng), sy = Y(s.lat);
+      ctx.beginPath(); ctx.arc(sx, sy, 13, 0, 6.2832); ctx.lineWidth = 2.5; ctx.strokeStyle = c.fg; ctx.stroke();
+    }
+    if (S.pin) {
+      var qx = X(S.pin.lng), qy = Y(S.pin.lat);
+      ctx.strokeStyle = c.accent; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(qx, qy, 9, 0, 6.2832); ctx.moveTo(qx - 15, qy); ctx.lineTo(qx + 15, qy); ctx.moveTo(qx, qy - 15); ctx.lineTo(qx, qy + 15); ctx.stroke();
+    }
+    if (!hits.length && !S.pin) {
+      ctx.fillStyle = c.muted; ctx.textAlign = 'center'; ctx.font = '13px Inter, system-ui, sans-serif';
+      ctx.fillText(S.rows.length ? 'No customers with GPS match the filters.' : 'No data loaded.', W / 2, H / 2);
+    }
+    renderLegend();
+  }
+  function renderLegend() {
+    var el = $('#legend'); if (el.dataset.done) return; el.dataset.done = 1;
+    el.innerHTML = '<span style="color:var(--fiber)"><i class="sw circle" style="background:var(--fiber)"></i><span style="color:var(--muted)">Fiber</span></span>' +
+      '<span style="color:var(--ftth)"><i class="sw square" style="background:var(--ftth)"></i><span style="color:var(--muted)">FTTH</span></span>' +
+      '<span style="color:var(--other)"><i class="sw tri"></i><span style="color:var(--muted)">Other type</span></span>' +
+      '<span><i class="sw circle" style="background:var(--muted)"></i>Filled = active</span>' +
+      '<span><i class="sw circle hollow" style="color:var(--muted)"></i>Hollow = inactive</span>' +
+      '<span>Scroll or pinch buttons to zoom, drag to move</span>';
+  }
+  function zoomAt(f, px, py) {
+    var lat = V.lat - (py - H / 2) / V.k, lng = V.lng + (px - W / 2) / (V.k * V.cos);
+    V.k = Math.min(Math.max(V.k * f, V.fitK / 8), 4e7);
+    V.lat = lat + (py - H / 2) / V.k; V.lng = lng - (px - W / 2) / (V.k * V.cos);
+    draw();
+  }
+  function nearest(px, py) {
+    var best = null, bd = 12 * 12;
+    hits.forEach(function (h) { var d = (h[0] - px) * (h[0] - px) + (h[1] - py) * (h[1] - py); if (d <= bd) { bd = d; best = h[2]; } });
+    return best;
+  }
+  var drag = null, tip = $('#tip');
+  cv.addEventListener('pointerdown', function (e) { cv.setPointerCapture(e.pointerId); drag = { x: e.clientX, y: e.clientY, moved: false }; });
+  cv.addEventListener('pointermove', function (e) {
+    var rc = cv.getBoundingClientRect(), px = e.clientX - rc.left, py = e.clientY - rc.top;
+    if (drag) {
+      var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
+      if (drag.moved) {
+        cv.classList.add('drag'); tip.hidden = true;
+        V.lng -= dx / (V.k * V.cos); V.lat += dy / V.k; drag.x = e.clientX; drag.y = e.clientY; draw();
+      }
+      return;
+    }
+    var id = nearest(px, py);
+    if (id == null) { tip.hidden = true; return; }
+    var r = S.rows[id];
+    tip.innerHTML = '<b>' + esc(r.name) + (r.cid ? ' (' + esc(r.cid) + ')' : '') + '</b>' + esc(r.type) + ' &middot; ' + esc(r.status) + '<br>' + esc(r.branch);
+    tip.hidden = false;
+    tip.style.left = Math.min(px + 14, W - 200) + 'px'; tip.style.top = Math.max(py - 10, 4) + 'px';
+  });
+  cv.addEventListener('pointerup', function (e) {
+    cv.classList.remove('drag');
+    if (drag && !drag.moved) {
+      var rc = cv.getBoundingClientRect(), id = nearest(e.clientX - rc.left, e.clientY - rc.top);
+      if (S.picking) setPin(V.lat - (e.clientY - rc.top - H / 2) / V.k, V.lng + (e.clientX - rc.left - W / 2) / (V.k * V.cos));
+      else if (id != null) select(id, false);
+    }
+    drag = null;
+  });
+  cv.addEventListener('pointerleave', function () { tip.hidden = true; });
+  cv.addEventListener('wheel', function (e) {
+    e.preventDefault(); var rc = cv.getBoundingClientRect();
+    zoomAt(Math.exp(-e.deltaY * 0.0015), e.clientX - rc.left, e.clientY - rc.top);
+  }, { passive: false });
+  $('#zin').addEventListener('click', function () { zoomAt(1.5, W / 2, H / 2); });
+  $('#zout').addEventListener('click', function () { zoomAt(1 / 1.5, W / 2, H / 2); });
+  $('#zfit').addEventListener('click', fit);
+  if (window.ResizeObserver) new ResizeObserver(resize).observe($('#mapbox')); else window.addEventListener('resize', resize);
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', draw);
+  new MutationObserver(draw).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+  /* ---------- events ---------- */
+  var qt;
+  $('#q').addEventListener('input', function (e) { clearTimeout(qt); var v = e.target.value; qt = setTimeout(function () { S.f.q = v; S.limit = 200; apply(true); }, 150); });
+  [['#fStatus', 'status'], ['#fType', 'type'], ['#fArea', 'area'], ['#fBranch', 'branch'], ['#fOlt', 'olt'], ['#fSw', 'sw'], ['#fCat', 'cat']].forEach(function (p) {
+    $(p[0]).addEventListener('change', function (e) { S.f[p[1]] = e.target.value; S.limit = 200; apply(true); });
+  });
+  $('#reset').addEventListener('click', function () {
+    S.f = { q: '', status: '', type: '', area: '', branch: '', olt: '', sw: '', cat: '' }; $('#q').value = ''; $('#fStatus').value = ''; $('#fType').value = ''; $('#fArea').value = ''; $('#fBranch').value = ''; $('#fOlt').value = ''; $('#fSw').value = ''; $('#fCat').value = ''; S.limit = 200; apply(true);
+  });
+  $('#areas').addEventListener('click', function (e) {
+    var b = e.target.closest('.area'); if (!b) return;
+    var a = b.getAttribute('data-area'); S.f.branch = S.f.branch === a ? '' : a; $('#fBranch').value = S.f.branch; apply(true);
+  });
+  $('#tbody').addEventListener('click', function (e) {
+    var tr = e.target.closest('tr'); if (!tr || !tr.hasAttribute('data-id')) return;
+    var id = +tr.getAttribute('data-id');
+    var d = e.target.closest('.del');
+    if (d) {
+      if (!d.getAttribute('data-sure')) {
+        d.setAttribute('data-sure', '1'); d.textContent = 'Sure?';
+        setTimeout(function () { if (d.isConnected) { d.removeAttribute('data-sure'); d.textContent = 'Delete'; } }, 4000);
+      } else deleteRow(id);
+      return;
+    }
+    if (e.target.closest('.edit')) startEdit(id); else select(id, true);
+  });
+  $('#thead').addEventListener('click', function (e) {
+    var th = e.target.closest('th'); if (!th) return; var k = th.getAttribute('data-k'); if (!k) return;
+    if (S.sort.key === k) S.sort.desc = !S.sort.desc; else S.sort = { key: k, desc: false };
+    apply(false);
+  });
+  $('#tableNote').addEventListener('click', function (e) { if (e.target.id === 'more') { S.limit += 200; renderTable(); } });
+  $('#detail').addEventListener('click', function (e) {
+    var eb = e.target.closest('#editBtn');
+    if (eb) { startEdit(S.sel); return; }
+    var del = e.target.closest('#delBtn');
+    if (del) {
+      if (!del.getAttribute('data-sure')) { del.setAttribute('data-sure', '1'); del.textContent = 'Click again to delete'; return; }
+      deleteRow(S.sel); return;
+    }
+    var b = e.target.closest('#copyGps'); if (!b) return;
+    var t = b.getAttribute('data-c');
+    var done = function () { b.textContent = 'Copied'; };
+    try { navigator.clipboard.writeText(t).then(done, function () { b.textContent = t; }); } catch (err) { b.textContent = t; }
+  });
+  $('#file').addEventListener('change', function (e) { readFile(e.target.files[0]); e.target.value = ''; });
+  $('#sheetSel').addEventListener('change', function (e) { loadSheet(e.target.value); });
+  ['dragover', 'dragenter'].forEach(function (n) { document.addEventListener(n, function (e) { e.preventDefault(); document.body.classList.add('drop'); }); });
+  ['dragleave', 'drop'].forEach(function (n) { document.addEventListener(n, function (e) { e.preventDefault(); document.body.classList.remove('drop'); }); });
+  document.addEventListener('drop', function (e) { if (e.dataTransfer && e.dataTransfer.files.length) readFile(e.dataTransfer.files[0]); });
+
+  /* ---------- adding customers by hand ---------- */
+  var BRANCHES = ['BHAIRAHAWA','BUTWAL','PALPA','FARSTIKAR','MANIGRAM','SANDIKHARKA','KHAIRENI','BARDAGHAT','REGION6-NBU2','KAWASOTI','CHITWAN','TANDI','PARSA','TAMGHAS','REGION6-NBU3','REGION6-NBU1','MANAHARI','CHANDRAUTA','HETAUDA','KAPILVASTU','MURGIYA'];
+  var db = null;
+  var DEFAULT_CATS = ['Home','Business','Corporate','Government','School / College','Hotel / Restaurant','Reseller'];
+  function uniqNE(key) { return uniq(key).filter(function (v) { return v !== ''; }); }
+  function fillBranchList() {
+    var all = BRANCHES.slice();
+    uniq('branch').forEach(function (b) { if (b !== 'Unspecified' && all.indexOf(b) < 0) all.push(b); });
+    $('#branchList').innerHTML = all.sort().map(function (b) { return '<option value="' + esc(b) + '">'; }).join('');
+    ['olt', 'sw', 'cat'].forEach(function (k) { var vals = uniqNE(k); if (k === 'cat') DEFAULT_CATS.forEach(function (c) { if (vals.indexOf(c) < 0) vals.push(c); }); $('#' + k + 'List').innerHTML = vals.sort().map(function (b) { return '<option value="' + esc(b) + '">'; }).join(''); });
+  }
+  function pickUi() {
+    $('#pickBtn').textContent = S.picking ? 'Click the map now' : 'Pick on map';
+    $('#pickBtn').classList.toggle('on', S.picking);
+    cv.classList.toggle('pick', S.picking);
+  }
+  function setPin(lat, lng) {
+    S.pin = { lat: lat, lng: lng }; S.picking = false;
+    $('#aGps').value = lat.toFixed(6) + ', ' + lng.toFixed(6);
+    pickUi(); draw();
+  }
+  function formMode() {
+    var ed = S.editing != null;
+    $('#formTitle').textContent = ed ? 'Edit customer' : 'Add customer';
+    $('#aSave').textContent = ed ? 'Update customer' : 'Save customer';
+    if (!ed) ['aType', 'aStatus'].forEach(function (id) {
+      var s = $('#' + id); Array.prototype.slice.call(s.options).forEach(function (o) { if (o.value === '') s.removeChild(o); });
+      if (!s.value) s.selectedIndex = 0;
+    });
+  }
+  function closeForm() { $('#addPanel').hidden = true; S.picking = false; S.pin = null; S.editing = null; formMode(); pickUi(); draw(); }
+  $('#addBtn').addEventListener('click', function () {
+    var p = $('#addPanel');
+    if (!p.hidden) { closeForm(); return; }
+    S.editing = null; formMode(); clearForm();
+    p.hidden = false; $('#addMsg').textContent = ''; fillBranchList(); $('#aName').focus();
+    p.scrollIntoView({ block: 'nearest' });
+  });
+  $('#aClose').addEventListener('click', closeForm);
+  $('#pickBtn').addEventListener('click', function () { S.picking = !S.picking; pickUi(); if (S.picking) $('#mapbox').scrollIntoView({ block: 'nearest' }); });
+  $('#aGps').addEventListener('input', function (e) {
+    var g = parseGPS(e.target.value); S.pin = g ? { lat: g[0], lng: g[1] } : null; draw();
+  });
+  function clearForm() {
+    ['aCid','aName','aPhone','aAddress','aArea','aOlt','aSw','aCat','aPlan','aGps'].forEach(function (id) { $('#' + id).value = ''; });
+    S.pin = null; S.picking = false; pickUi(); draw();
+  }
+  function selectPending() {
+    if (!S.pendingSel) return;
+    var r = S.rows.filter(function (x) { return x.key === S.pendingSel; })[0];
+    if (r) { S.pendingSel = null; select(r.id, true); }
+  }
+  $('#addForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var msg = $('#addMsg'), btn = $('#aSave');
+    var name = $('#aName').value.trim();
+    if (!name) { msg.textContent = 'Enter the customer name.'; $('#aName').focus(); return; }
+    var cid = $('#aCid').value.trim();
+    if (cid) {
+      var dup = S.rows.filter(function (x) { return x.cid === cid && x.id !== S.editing; })[0];
+      if (dup) { msg.textContent = 'Customer ID ' + cid + ' is already used by ' + dup.name + '.'; $('#aCid').focus(); return; }
+    }
+    var gt = $('#aGps').value.trim(), g = null;
+    if (gt) { g = parseGPS(gt); if (!g) { msg.textContent = 'GPS should look like 27.7172, 85.3240.'; $('#aGps').focus(); return; } }
+    var data = {
+      cid: cid, name: name, phone: $('#aPhone').value.trim(), address: $('#aAddress').value.trim(), branch: $('#aBranch').value.trim().toUpperCase(),
+      area: $('#aArea').value.trim(), olt: $('#aOlt').value.trim(), sw: $('#aSw').value.trim(), cat: $('#aCat').value.trim(), type: $('#aType').value, status: $('#aStatus').value, plan: $('#aPlan').value.trim(),
+      lat: g ? g[0] : null, lng: g ? g[1] : null, createdAt: new Date().toISOString()
+    };
+    var okText = 'Saved ' + name + (g ? ' and added to the map.' : '. It has no GPS, so it shows in the list only.');
+    if (S.editing != null) { saveEdit(data, btn, msg); return; }
+    $('#reset').click();
+    if (db) {
+      var ref = db.collection('customers').doc();
+      S.pendingSel = ref.id; btn.disabled = true; msg.textContent = 'Saving...';
+      ref.set(data).then(function () { msg.textContent = okText; clearForm(); })
+        .catch(function (err) {
+          S.pendingSel = null;
+          msg.textContent = err && err.code === 'invalid_argument' ? 'You do not have permission to add customers here.' : err && err.code === 'quota_exceeded' ? 'The storage limit is full. Delete some manual customers first.' : 'Could not save. Check the connection and try again.';
+        })
+        .then(function () { btn.disabled = false; });
+    } else {
+      data.docId = 'local-' + Date.now(); S.local.push(data); saveLocal(); S.pendingSel = data.docId;
+      build(); selectPending(); clearForm();
+      msg.textContent = 'Saved in this browser. It stays after you refresh, but only on this device.';
+    }
+  });
+  function setSel(sel, v) {
+    var has = Array.prototype.some.call(sel.options, function (o) { return o.value === v; });
+    if (!has) sel.appendChild(new Option(v === '' ? 'Not set' : v, v));
+    sel.value = v;
+  }
+  function startEdit(id) {
+    var r = S.rows[id]; if (!r) return;
+    S.editing = id; S.picking = false; formMode();
+    $('#aCid').value = r.cid; $('#aOlt').value = r.olt; $('#aSw').value = r.sw; $('#aCat').value = r.cat; $('#aName').value = r.name === '(no name)' ? '' : r.name;
+    $('#aPhone').value = r.phone; $('#aAddress').value = r.address; $('#aPlan').value = r.plan;
+    $('#aBranch').value = r.branch === 'Unspecified' ? '' : r.branch;
+    $('#aArea').value = r.area === 'Unspecified' ? '' : r.area;
+    setSel($('#aType'), r.type === 'Unspecified' ? '' : r.type);
+    setSel($('#aStatus'), r.status === 'Unknown' ? '' : r.status);
+    $('#aGps').value = r.lat != null ? r.lat.toFixed(6) + ', ' + r.lng.toFixed(6) : '';
+    S.pin = r.lat != null ? { lat: r.lat, lng: r.lng } : null; pickUi();
+    var p = $('#addPanel'); p.hidden = false; fillBranchList(); $('#addMsg').textContent = '';
+    select(id, true);
+    p.scrollIntoView({ block: 'nearest' }); $('#aName').focus();
+  }
+  function setCol(rec, key, label, value) {
+    var col = S.map[key];
+    if (key === 'type' && col === '__sheet') col = '';
+    if (!col) {
+      if (value === '' || value == null) return;
+      col = label; S.map[key] = col;
+      if (S.headers.indexOf(col) < 0) S.headers.push(col);
+    }
+    rec[col] = value;
+  }
+  function editRecord(id, d) {
+    var rec = S.records[id];
+    setCol(rec, 'cid', 'Customer ID', d.cid); setCol(rec, 'name', 'Customer Name', d.name); setCol(rec, 'phone', 'Phone', d.phone); setCol(rec, 'address', 'Address', d.address);
+    setCol(rec, 'branch', 'Branch', d.branch); setCol(rec, 'area', 'Area', d.area); setCol(rec, 'olt', 'OLT', d.olt); setCol(rec, 'sw', 'Switch', d.sw); setCol(rec, 'cat', 'Category', d.cat); setCol(rec, 'type', 'Connection Type', d.type);
+    setCol(rec, 'status', 'Status', d.status); setCol(rec, 'plan', 'Plan', d.plan);
+    var two = S.map.lat && S.map.lng;
+    if (d.lat != null) {
+      if (two) { rec[S.map.lat] = d.lat; rec[S.map.lng] = d.lng; }
+      else setCol(rec, 'gps', 'GPS Location', d.lat.toFixed(6) + ', ' + d.lng.toFixed(6));
+    } else if (two) { rec[S.map.lat] = ''; rec[S.map.lng] = ''; }
+    else if (S.map.gps) rec[S.map.gps] = '';
+    drawMapping();
+  }
+  function note(text, tag) {
+    var n = $('#dbNote'); n.textContent = text;
+    if (tag) setTimeout(function () { if (n.textContent.indexOf(tag) === 0) n.textContent = ''; }, 7000);
+  }
+  var wq = Promise.resolve();
+  function enqueue(fn) { var pr = wq.then(fn); wq = pr.catch(function () {}); return pr; }
+  function savedCount() { return Object.keys(S.chunks).reduce(function (s, k) { return s + S.chunks[k].length; }, 0); }
+  function persistStored(r, data) {
+    var s = r.store;
+    if (s.kind === 'doc') return data ? db.doc('customers/' + s.id).update(data) : db.doc('customers/' + s.id).delete();
+    return enqueue(function () {
+      var rows = (S.chunks[s.id] || []).slice();
+      if (data) rows[s.idx] = Object.assign({}, rows[s.idx], data); else rows.splice(s.idx, 1);
+      var ref = db.doc('imported/' + s.id);
+      if (rows.length) { S.chunks[s.id] = rows; return ref.set({ rows: rows }); }
+      delete S.chunks[s.id]; return ref.delete();
+    });
+  }
+  function saveEdit(data, btn, msg) {
+    var id = S.editing, r = S.rows[id];
+    if (!r) { msg.textContent = 'This customer is no longer in the list.'; return; }
+    delete data.createdAt;
+    if (!r.store) {
+      editRecord(id, data); build(); select(id, true); closeForm();
+      note('Updated. Changes to this Excel preview are lost if you close the page. Press "Save to page" to keep them.', 'Updated.'); return;
+    }
+    S.pendingSel = r.key;
+    if (r.store.kind === 'local') {
+      S.local.forEach(function (m) { if (m.docId === r.store.id) Object.assign(m, data); }); saveLocal();
+      build(); selectPending(); closeForm(); return;
+    }
+    if (!db) { msg.textContent = 'Saving is not available in this view.'; return; }
+    btn.disabled = true; msg.textContent = 'Saving...';
+    persistStored(r, data)
+      .then(function () { closeForm(); })
+      .catch(function (err) { S.pendingSel = null; msg.textContent = err && err.code === 'invalid_argument' ? 'You do not have permission to edit this customer.' : 'Could not save. Check the connection and try again.'; })
+      .then(function () { btn.disabled = false; });
+  }
+  function deleteRow(id) {
+    var r = S.rows[id]; if (!r) return;
+    if (S.editing != null) closeForm();
+    if (!r.store) { S.records.splice(id, 1); build(); note('Deleted. This customer comes back if you load the Excel file again.', 'Deleted.'); return; }
+    if (r.store.kind === 'local') { S.local = S.local.filter(function (m) { return m.docId !== r.store.id; }); saveLocal(); build(); return; }
+    if (!db) return;
+    persistStored(r, null).catch(function () { note('Could not delete. Try again.'); });
+  }
+  function reconcileSample() {
+    if (!S.sample) return;
+    if (S.manual.length || S.local.length || Object.keys(S.chunks).length) {
+      S.records = []; S.sample = false; S.headers = []; S.map = {}; drawMapping();
+      $('#badge').hidden = true; $('#sub').textContent = 'Showing your saved customers. Load an Excel file to add or replace customers.';
+    }
+  }
+  function renderImportBar() {
+    var n = S.records.length, m = savedCount(), show = S.preview && !S.sample && n > 0;
+    $('#importBar').hidden = !show; if (!show || S.importing) return;
+    $('#importText').textContent = 'Preview: ' + n.toLocaleString() + ' customers from your Excel file. They are not saved yet.' + (!db ? ' Saving is not available in this view.' : m ? ' Saving replaces the ' + m.toLocaleString() + ' customers saved from an earlier Excel file.' : '');
+    var b = $('#importBtn'); b.hidden = !db; b.disabled = false; b.removeAttribute('data-sure'); b.textContent = 'Save to page';
+  }
+  function parseChunks(snap) {
+    var c = {};
+    snap.docs.forEach(function (x) { var d = x.data(); c[x.id] = d && d.rows ? d.rows.slice() : []; });
+    S.chunks = c;
+  }
+  function importAll() {
+    var rows = S.rows.filter(function (r) { return !r.store; });
+    if (!rows.length || !db || S.importing) return;
+    var mapped = {}; Object.keys(S.map).forEach(function (k) { if (S.map[k] && S.map[k] !== '__sheet') mapped[S.map[k]] = 1; });
+    var un = function (v, bad) { return v === bad ? '' : v; };
+    var items = rows.map(function (r) {
+      var ex = {};
+      Object.keys(r.raw).forEach(function (k) { if (k === '__sheet' || mapped[k]) return; var v = txt(r.raw[k]); if (v !== '') ex[k] = v; });
+      if (r.raw.__sheet && S.map.type !== '__sheet') ex['Sheet'] = r.raw.__sheet;
+      return { cid: r.cid, name: un(r.name, '(no name)'), phone: r.phone, address: r.address, branch: un(r.branch, 'Unspecified'), area: un(r.area, 'Unspecified'), type: un(r.type, 'Unspecified'), status: un(r.status, 'Unknown'), olt: r.olt, sw: r.sw, cat: r.cat, plan: r.plan, lat: r.lat, lng: r.lng, extra: ex };
+    });
+    var enc = new TextEncoder(), chunks = [], cur = [], size = 0;
+    items.forEach(function (it) {
+      var sz = enc.encode(JSON.stringify(it)).length;
+      if (cur.length && (size + sz > 180000 || cur.length >= 250)) { chunks.push(cur); cur = []; size = 0; }
+      cur.push(it); size += sz;
+    });
+    if (cur.length) chunks.push(cur);
+    var ids = chunks.map(function (x, i) { return 'c' + String(i + 1).padStart(4, '0'); });
+    var old = Object.keys(S.chunks), i = 0, btn = $('#importBtn');
+    S.importing = true; btn.disabled = true;
+    function next() {
+      if (i >= chunks.length) return Promise.all(old.filter(function (x) { return ids.indexOf(x) < 0; }).map(function (x) { return db.doc('imported/' + x).delete(); }));
+      $('#importText').textContent = 'Saving ' + (i + 1) + ' of ' + chunks.length + '. Keep this page open.';
+      var k = i++;
+      return db.doc('imported/' + ids[k]).set({ rows: chunks[k] }).then(next);
+    }
+    enqueue(next).then(function () {
+      var c = {}; ids.forEach(function (id, j) { c[id] = chunks[j]; });
+      S.chunks = c; S.records = []; S.preview = false; S.importing = false; S.sample = false; S.wb = null; $('#sheetField').hidden = true;
+      S.headers = []; S.map = {}; drawMapping();
+      $('#sub').textContent = items.length.toLocaleString() + ' customers saved on this page.';
+      build(); note('Saved ' + items.length.toLocaleString() + ' customers. They stay on this page when you come back.', 'Saved');
+    }).catch(function (err) {
+      S.importing = false;
+      $('#importText').textContent = err && err.code === 'quota_exceeded' ? 'The storage limit is full, so the customers could not be saved.' : 'Saving stopped before it finished. Press "Save to page" to try again.';
+      btn.disabled = false; btn.hidden = false;
+      db.collection('imported').get().then(function (snap) { parseChunks(snap); });
+    });
+  }
+  $('#importBtn').addEventListener('click', function (e) {
+    var b = e.currentTarget, m = savedCount();
+    if (m && !b.getAttribute('data-sure')) {
+      b.setAttribute('data-sure', '1'); b.textContent = 'Replace ' + m.toLocaleString() + ' saved customers?';
+      setTimeout(function () { if (b.getAttribute('data-sure')) { b.removeAttribute('data-sure'); b.textContent = 'Save to page'; } }, 5000);
+      return;
+    }
+    importAll();
+  });
+  $('#importCancel').addEventListener('click', function () {
+    if (S.importing) return;
+    S.records = []; S.preview = false; S.wb = null; $('#sheetField').hidden = true;
+    if (S.manual.length || S.local.length || savedCount()) {
+      S.headers = []; S.map = {}; drawMapping(); $('#sub').textContent = 'Showing your saved customers. Load an Excel file to add or replace customers.'; build();
+    } else {
+      setRecords([], 'No customers yet. Press "Add customer" to add one, or load an Excel file.');
+    }
+  });
+  /* ---------- save the list as a file ---------- */
+  var CORE_RAW = ['__sheet','Customer ID','Customer Name','Phone','Address','Branch','Area','Category','OLT','Switch','Connection Type','Status','Plan','GPS Location','Added manually'];
+  function exportTable() {
+    var hdr = ['Customer ID','Name','Phone','Address','Branch','Area','Category','OLT','Switch','Service type','Status','Plan','Latitude','Longitude'];
+    var skip = {}; CORE_RAW.forEach(function (k) { skip[k] = 1; });
+    Object.keys(S.map).forEach(function (k) { if (S.map[k]) skip[S.map[k]] = 1; });
+    var extra = [];
+    S.view.forEach(function (r) { Object.keys(r.raw).forEach(function (k) { if (!skip[k] && extra.indexOf(k) < 0) extra.push(k); }); });
+    var rows = S.view.map(function (r) {
+      var u = function (v, bad) { return v === bad ? '' : v; };
+      var base = [r.cid, u(r.name, '(no name)'), r.phone, r.address, u(r.branch, 'Unspecified'), u(r.area, 'Unspecified'), r.cat, r.olt, r.sw, u(r.type, 'Unspecified'), u(r.status, 'Unknown'), r.plan, r.lat == null ? '' : r.lat, r.lng == null ? '' : r.lng];
+      return base.concat(extra.map(function (k) { return txt(r.raw[k]); }));
+    });
+    return [hdr.concat(extra)].concat(rows);
+  }
+  function csvText(aoa) {
+    return '\ufeff' + aoa.map(function (row) {
+      return row.map(function (v) { v = String(v == null ? '' : v); return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(',');
+    }).join('\r\n');
+  }
+  function viaLink(name, data) {
+    try {
+      var blob = new Blob([data]), a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+      note('Download started: ' + name + '. If no file appears, this view blocks downloads. Open the page in its own browser tab.', 'Download');
+    } catch (e) { note('This view cannot save files. Open the page in its own browser tab.'); }
+  }
+  function saveFile(name, data) {
+    if (!(window.claude && window.claude.use)) { viaLink(name, data); return; }
+    window.claude.use('downloads').then(function (d) {
+      if (!d) { viaLink(name, data); return; }
+      d.save({ filename: name, data: data }).then(function () { note('Saved ' + name + '.', 'Saved '); })
+        .catch(function (e) {
+          var c = e && e.code;
+          if (c === 'declined') return;
+          if (c === 'rate_limited') { note('Another save prompt is open. Answer it first, then try again.'); return; }
+          viaLink(name, data);
+        });
+    }).catch(function () { viaLink(name, data); });
+  }
+  function stamp() { return new Date().toISOString().slice(0, 10); }
+  $('#saveCsv').addEventListener('click', function () {
+    if (!S.view.length) { note('There are no customers to save.'); return; }
+    saveFile('fiber-customers-' + stamp() + '.csv', csvText(exportTable()));
+  });
+  $('#saveXlsx').addEventListener('click', function () {
+    if (!S.view.length) { note('There are no customers to save.'); return; }
+    if (!window.XLSX) { note('The Excel writer did not load. Use "Save as CSV" instead.'); return; }
+    var ws = XLSX.utils.aoa_to_sheet(exportTable()), wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Customers');
+    saveFile('fiber-customers-' + stamp() + '.xlsx', XLSX.write(wb, { bookType: 'xlsx', type: 'array' }));
+  });
+
+  var OFF = 'Saving to the page is off here. Customers you add are kept in this browser only.';
+  var LS = 'fiber-customer-map-local-v1', migrated = false;
+  function saveLocal() { try { localStorage.setItem(LS, JSON.stringify(S.local)); } catch (e) {} }
+  function loadLocal() { try { var v = JSON.parse(localStorage.getItem(LS) || '[]'); if (Array.isArray(v)) S.local = v; } catch (e) {} }
+  function migrateLocal() {
+    if (migrated || !db || !S.local.length) return;
+    migrated = true;
+    var n = 0;
+    S.local.slice().reduce(function (pr, m) {
+      return pr.then(function () {
+        var o = Object.assign({}, m); delete o.docId;
+        return db.collection('customers').doc().set(o).then(function () { S.local = S.local.filter(function (x) { return x.docId !== m.docId; }); saveLocal(); n++; });
+      });
+    }, Promise.resolve()).then(function () { build(); note('Moved ' + n + ' customers from this browser into saved storage.', 'Moved'); }).catch(function () { migrated = false; });
+  }
+  loadLocal();
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+  if (window.claude && window.claude.use) {
+    window.claude.use('db').then(function (d) {
+      if (!d) { $('#saveState').textContent = OFF; return; }
+      db = d; $('#saveState').textContent = 'Saving is on. Customers you add are kept.';
+      var t = setTimeout(function () { $('#dbNote').textContent = 'Saved customers have not loaded yet. Check your connection.'; }, 10000);
+      db.collection('customers').onSnapshot(function (snap) {
+        clearTimeout(t); $('#dbNote').textContent = '';
+        S.manual = snap.docs.map(function (x) { var o = Object.assign({}, x.data()); o.docId = x.id; return o; });
+        reconcileSample(); build(); selectPending(); migrateLocal();
+      }, function () { clearTimeout(t); $('#dbNote').textContent = 'Saved customers could not be loaded.'; });
+      db.collection('imported').onSnapshot(function (snap) {
+        parseChunks(snap);
+        if (S.importing) return;
+        reconcileSample(); build(); selectPending();
+      }, function () { $('#dbNote').textContent = 'Saved customers could not be loaded.'; });
+    }).catch(function () { $('#saveState').textContent = OFF; });
+  }
+  setTimeout(function () { var s = $('#saveState'); if (s.textContent.indexOf('Checking') === 0) s.textContent = OFF; }, 12000);
+
+  /* ---------- start with example data ---------- */
+  setRecords([], 'No customers yet. Press "Add customer" to add one, or load an Excel file.');
+  resize();
+})();
+</script>

@@ -1,0 +1,8 @@
+{
+  "name": "Fiber Customer Map",
+  "description": "Interactive fiber and FTTH customer mapping, Excel import/export, branch analytics, and GPS location management.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

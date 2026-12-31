@@ -1,0 +1,72 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --bg: #f3f6f6;
+  --surface: #ffffff;
+  --surface2: #ecf1f1;
+  --fg: #122020;
+  --muted: #586b69;
+  --line: #d6e0df;
+  --fiber: #0b7a8a;
+  --ftth: #d46a12;
+  --other: #646a8c;
+  --ok: #168a4b;
+  --bad: #c9342c;
+  --accent: #0b7a8a;
+  --accent-ink: #ffffff;
+  --gps-customer: #16a34a;
+  --gps-ds: #2563eb;
+  --gps-line: #f97316;
+  --font-head: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-body: "DM Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+.dark {
+  --bg: #0c1414;
+  --surface: #13201f;
+  --surface2: #0f1918;
+  --fg: #e5eeed;
+  --muted: #93a9a6;
+  --line: #243634;
+  --fiber: #38c2d4;
+  --ftth: #f09a49;
+  --other: #9ca2c9;
+  --ok: #4cc882;
+  --bad: #ef7770;
+  --accent: #38c2d4;
+  --accent-ink: #051e20;
+  --gps-customer: #22c55e;
+  --gps-ds: #3b82f6;
+  --gps-line: #fb923c;
+  color-scheme: dark;
+}
+
+@layer base {
+  body {
+    background-color: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-body);
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1, h2, h3 {
+    font-family: var(--font-head);
+  }
+}
+
+.font-head {
+  font-family: var(--font-head);
+}
+
+.font-mono-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
